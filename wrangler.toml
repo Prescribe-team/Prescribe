@@ -1,0 +1,9 @@
+name = "prescribe"
+compatibility_date = "2026-12-08"
+pages_build_output_dir = "./dist"
+
+# Create the D1 database, then add its database_id and binding here, or configure
+# the same binding in the Cloudflare Pages dashboard for production and preview.
+# binding = "PRESCRIBE_DB"
+# database_name = "prescribe"
+# database_id = "<your-d1-database-id>"

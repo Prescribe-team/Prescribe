@@ -1,0 +1,32 @@
+{
+  "clinic": {
+    "clinic": "आयुष क्लिनिक",
+    "address": "हरपळे बिल्डिंग, माळवाडी रोड शेजारी, आहाळवाडी, पुणे",
+    "phone": "9921667121",
+    "email": "",
+    "website": "",
+    "pharmacy": "संजिवन मेडिकल अँड जनरल स्टोअर्स",
+    "pharmacyAddress": "शॉप नं. 1, हरपळे बिल्डिंग, रूम नं. 186, माळवाडी रोड जवळ, आहाळवाडी, पुणे",
+    "pharmacyPhone": "9860402691"
+  },
+  "doctors": [
+    {
+      "id": "dr-nilesh-kadam",
+      "doctorName": "डॉ. निलेश शंकर कदम",
+      "qualification": "B.A.M.S. C.C.H.",
+      "specialization": "",
+      "registration": "I-46829-A",
+      "hours": "स. 9:30 ते दु. 1:30 आणि सायं. 5:30 ते रा. 9:30"
+    },
+    {
+      "id": "dr-smita-kadam",
+      "doctorName": "डॉ. स्मिता निलेश कदम",
+      "qualification": "B.A.M.S.",
+      "specialization": "",
+      "registration": "I-55585-A",
+      "hours": "दु. 2 ते सायं. 5"
+    }
+  ],
+  "doctorId": "dr-nilesh-kadam",
+  "updatedAt": "2026-11-21T12:56:52.930Z"
+}
