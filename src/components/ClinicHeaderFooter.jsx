@@ -166,93 +166,84 @@ export function CaduceusLogo({ size = 42, className = '', color = 'currentColor'
   );
 }
 
-/**
- * Authentic Aayush Clinic Header Component (matching Image 2)
- */
-export function AayushHeader({ clinic, dr1, dr2, hours }) {
-  const d1 = dr1 || {
-    doctorName: 'डॉ. निलेश शंकर कदम',
-    qualification: 'B.A.M.S. C.C.H.',
-    registration: 'I-46829-A'
-  };
+function DoctorColumn({ doctor, registrationLabel, side }) {
+  const reg = String(doctor.registration || '').trim();
+  const regLabel = String(registrationLabel ?? '').trim();
+  const regText = !reg ? '' : !regLabel || reg.startsWith(regLabel) ? reg : `${regLabel} ${reg}`;
+  const dots = (
+    <div className="doctor-sep-dots">
+      <span>•</span>
+      <span>•</span>
+      <span>•</span>
+    </div>
+  );
 
-  const d2 = dr2 || {
-    doctorName: 'डॉ. स्मिता निलेश कदम',
-    qualification: 'B.A.M.S.',
-    registration: 'I-55585-A'
-  };
+  return (
+    <div className={`aayush-doctor-col aayush-doctor-${side}`}>
+      <h3 className="doctor-name">{doctor.doctorName}</h3>
+      {doctor.qualification && (
+        <>
+          {dots}
+          <div className="doctor-qual">{doctor.qualification}</div>
+        </>
+      )}
+      {regText && (
+        <>
+          {dots}
+          <div className="doctor-reg">{regText}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Settings-driven clinic letterhead.
+ * Layout follows the number of doctors (max two):
+ *   2 doctors -> doctor | logo | doctor
+ *   1 doctor  -> logo and doctor share the width (logo side from settings)
+ *   0 doctors -> logo alone, centered
+ * Without a logo image the logo slot is dropped and the doctors share the width.
+ */
+export function AayushHeader({ clinic = {}, doctors = [], hours }) {
+  const shown = doctors.filter((d) => String(d?.doctorName || '').trim()).slice(0, 2);
+  const brand = clinic.logo ? (
+    <div className="aayush-brand-block aayush-brand-center" key="brand">
+      <img src={clinic.logo} alt={clinic.clinic || 'Clinic logo'} className="aayush-brand-logo-img" />
+    </div>
+  ) : null;
+  const column = (doctor, side) => (
+    <DoctorColumn key={doctor.id || side} doctor={doctor} side={side} registrationLabel={clinic.registrationLabel} />
+  );
+
+  let cells;
+  if (shown.length === 2) {
+    cells = [column(shown[0], 'left'), brand, column(shown[1], 'right')];
+  } else if (shown.length === 1) {
+    cells = clinic.singleDoctorLogoSide === 'right'
+      ? [column(shown[0], 'left'), brand]
+      : [brand, column(shown[0], 'right')];
+  } else {
+    cells = [brand];
+  }
+  cells = cells.filter(Boolean);
+
+  const phones = [clinic.phone, clinic.altPhone].map((v) => String(v || '').trim()).filter(Boolean).join(' / ');
+  const strip = [
+    clinic.address && <span className="strip-address" key="address">{clinic.address}</span>,
+    phones && <span className="strip-phone" key="phone">{[clinic.phoneLabel, phones].filter(Boolean).join(' ')}</span>,
+    hours && <span className="strip-hours" key="hours">{[clinic.hoursLabel, hours].filter(Boolean).join(' ')}</span>
+  ].filter(Boolean);
 
   return (
     <header className="aayush-header">
-      <div className="aayush-header-top">
-        {/* Left: Doctor 1 - Dr. Nilesh Shankar Kadam */}
-        <div className="aayush-doctor-col aayush-doctor-left">
-          <div className="doctor-badge-icon">
-            <DoctorStethoscopeIcon size={34} />
-          </div>
-          <h3 className="doctor-name">{d1.doctorName}</h3>
-          <div className="doctor-sep-dots">
-            <span>•</span>
-            <span>•</span>
-            <span>•</span>
-          </div>
-          <div className="doctor-qual">{d1.qualification}</div>
-          <div className="doctor-sep-dots">
-            <span>•</span>
-            <span>•</span>
-            <span>•</span>
-          </div>
-          <div className="doctor-reg">
-            {d1.registration?.startsWith('रजि.') ? d1.registration : `रजि. नं. - ${d1.registration}`}
-          </div>
-        </div>
+      {cells.length > 0 && <div className={`aayush-header-top header-cells-${cells.length}`}>{cells}</div>}
 
-        {/* Center: Official Clinic Logo Banner */}
-        <div className="aayush-brand-block aayush-brand-center">
-          <img
-            src="/aayush-clinic-logo.png"
-            alt="AAYUSH CLINIC - आयुष क्लिनिक"
-            className="aayush-brand-logo-img"
-          />
+      {strip.length > 0 && (
+        <div className="aayush-header-strip">
+          {strip.flatMap((item, i) => (i ? [<span className="strip-sep" key={`sep-${i}`}>|</span>, item] : [item]))}
         </div>
-
-        {/* Right: Doctor 2 - Dr. Smita Nilesh Kadam */}
-        <div className="aayush-doctor-col aayush-doctor-right">
-          <div className="doctor-badge-icon">
-            <DoctorAyurvedaIcon size={34} />
-          </div>
-          <h3 className="doctor-name">{d2.doctorName}</h3>
-          <div className="doctor-sep-dots">
-            <span>•</span>
-            <span>•</span>
-            <span>•</span>
-          </div>
-          <div className="doctor-qual">{d2.qualification}</div>
-          <div className="doctor-sep-dots">
-            <span>•</span>
-            <span>•</span>
-            <span>•</span>
-          </div>
-          <div className="doctor-reg">
-            {d2.registration?.startsWith('रजि.') ? d2.registration : `रजि. नं. - ${d2.registration}`}
-          </div>
-        </div>
-      </div>
-
-      {/* Clinic Contact & Hours Sub-Strip */}
-      <div className="aayush-header-strip">
-        <span className="strip-address">
-          {clinic?.address || 'हरपळे बिल्डिंग, माळवाडी रोड शेजारी, आहाळवाडी, पुणे'}
-        </span>
-        <span className="strip-sep">|</span>
-        <span className="strip-phone">
-          मो. {clinic?.phone || '9921667121'} {clinic?.pharmacyPhone && clinic.pharmacyPhone !== '9860402691' ? `/ ${clinic.pharmacyPhone}` : ''}
-        </span>
-        <span className="strip-sep">|</span>
-        <span className="strip-hours">
-          वेळ: {hours || 'स. 9:30 ते दु. 1:30 आणि सायं. 5:30 ते रा. 9:30'}
-        </span>
-      </div>
+      )}
     </header>
   );
 }
@@ -294,7 +285,7 @@ export function AayushFooter() {
               <span className="svc-check">✔</span>
               <span className="svc-en">Chelation Therapy</span>
               <span className="svc-sep">|</span>
-              <span className="svc-mr">चिलेशन थेरपी</span>
+              <span className="svc-mr">किलेशन थेरेपी</span>
             </div>
             <div className="service-row">
               <span className="svc-check">✔</span>

@@ -107,7 +107,11 @@ export default async (req, context) => {
         return Response.json({ error: 'Missing patient id' }, { status: 400, headers });
       }
       const current = await readQueue();
-      const updated = [...current.filter((p) => String(p.id) !== String(patient.id)), patient];
+      // Edit keeps the patient's place in the queue; a new patient goes to the end
+      const exists = current.some((p) => String(p.id) === String(patient.id));
+      const updated = exists
+        ? current.map((p) => (String(p.id) === String(patient.id) ? patient : p))
+        : [...current, patient];
       await writeQueue(updated);
 
       return Response.json(patient, { headers });

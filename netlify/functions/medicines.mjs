@@ -6,7 +6,19 @@ const normalizeMedicineName = (name) => String(name || '').trim().replace(/\s+/g
 const dedupeMedicines = (items) => [...new Map(
   (Array.isArray(items) ? items : [])
     .filter((item) => item?.name && normalizeMedicineName(item.name).length > 1)
-    .map((item) => [normalizeMedicineName(item.name), { ...item, name: normalizeMedicineName(item.name) }])
+    .map((item) => {
+      const name = normalizeMedicineName(item.name);
+      return [name, {
+        name,
+        type: item.type || 'Tablet',
+        frequency: item.frequency || '',
+        duration: item.duration || '',
+        qty: item.qty || '',
+        timing: item.timing || '',
+        source: 'Saved Medicine',
+        updatedAt: item.updatedAt || ''
+      }];
+    })
 ).values()];
 
 export const config = {
@@ -104,7 +116,10 @@ export default async (req, context) => {
           existingMap.set(normName, {
             name: normName,
             type: item.type || 'Tablet',
-            dosage: item.dosage || '',
+            frequency: item.frequency || '',
+            duration: item.duration || '',
+            qty: item.qty || '',
+            timing: item.timing || '',
             source: 'Saved Medicine',
             updatedAt: new Date().toISOString()
           });

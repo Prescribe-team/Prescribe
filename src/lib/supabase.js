@@ -120,11 +120,14 @@ export async function enqueuePatient(patientData) {
     status: 'waiting',
     name: (patientData.name || '').toUpperCase().trim(),
     age: patientData.age || '',
+    ageUnit: patientData.ageUnit || 'Yrs',
     gender: patientData.gender || 'Male',
     mobile: patientData.mobile || '',
     date: patientData.date || new Date().toISOString().slice(0, 10),
     weight: patientData.weight || '',
     height: patientData.height || '',
+    expectedWeight: patientData.expectedWeight || '',
+    bsl: patientData.bsl || '',
     bp: patientData.bp || '',
     temperature: patientData.temperature || '',
     pulse: patientData.pulse || '',
@@ -150,6 +153,39 @@ export async function enqueuePatient(patientData) {
         if (q) setLocalQueue(q);
       });
     }
+  } catch (e) {}
+
+  return patient;
+}
+
+/**
+ * Reception edits an existing patient's details (keeps their place in the queue)
+ */
+export async function updatePatientDetails(patientId, changes) {
+  if (!patientId) return null;
+
+  const current = getLocalQueue();
+  const existing = current.find((p) => String(p.id) === String(patientId));
+  if (!existing) return null;
+
+  const patient = {
+    ...existing,
+    ...changes,
+    id: existing.id,
+    status: existing.status,
+    created_at: existing.created_at,
+    name: (changes.name ?? existing.name ?? '').toUpperCase().trim(),
+    updatedAt: new Date().toISOString()
+  };
+
+  setLocalQueue(current.map((p) => (String(p.id) === String(patientId) ? patient : p)));
+
+  try {
+    await fetch('/api/queue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patient)
+    });
   } catch (e) {}
 
   return patient;

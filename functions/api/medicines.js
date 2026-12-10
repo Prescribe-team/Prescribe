@@ -23,7 +23,16 @@ export async function onRequest({ request, env }) {
     for (const item of items) {
       if (item?.name && String(item.name).trim().length > 1) {
         const name = normalizeMedicineName(item.name);
-        map.set(name, { name, type: item.type || 'Tablet', dosage: item.dosage || '', source: 'Saved Medicine', updatedAt: new Date().toISOString() });
+        map.set(name, {
+          name,
+          type: item.type || 'Tablet',
+          frequency: item.frequency || '',
+          duration: item.duration || '',
+          qty: item.qty || '',
+          timing: item.timing || '',
+          source: 'Saved Medicine',
+          updatedAt: new Date().toISOString()
+        });
       }
     }
     const medicines = [...map.values()];

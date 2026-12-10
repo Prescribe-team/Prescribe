@@ -187,7 +187,7 @@ button {
   overflow: hidden;
 }
 
-/* Watermark caduceus behind the body content */
+/* Watermark family logo behind the body content */
 .prescription::before {
   content: '';
   position: absolute;
@@ -196,11 +196,11 @@ button {
   transform: translate(-50%, -35%);
   width: 320px;
   height: 380px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 299 356' fill='%232A2665'%3E%3Cpath d='M143.68 350.424c-.97-1.124-1.459-4.528-1.583-11.02l-.178-9.393-4.034-1.739c-8.964-3.866-12.689-9.813-12.894-20.582-.108-5.657.291-7.443 2.373-10.636 2.677-4.105 2.679-4.094-2.084-9.124-6.595-6.965-8.469-24.169-3.26-29.93 1.091-1.206 1.975-2.648 1.965-3.204-.011-.556-2.142-3.637-4.736-6.847-8.054-9.967-9.06-12.48-9.304-23.252-.197-8.675.025-9.935 2.569-14.551 1.531-2.78 4.071-6.473 5.643-8.207l2.858-3.152-3.746-4.315c-2.061-2.373-4.952-6.775-6.425-9.782-2.37-4.841-2.709-6.784-2.957-16.964-.243-9.97.015-12.184 1.944-16.672 1.224-2.847 3.518-6.463 5.098-8.036 2.785-2.772 3.751-5.503 1.934-5.468-.489.009-3.414-2.375-6.501-5.299-8.562-8.112-13.178-22.332-9.905-30.512l1.458-3.645-3.764-2.939c-3.693-2.883-5.757-5.984-8.832-13.275l-1.542-3.654-5.037 1.717c-4.827 1.645-5.261 1.633-10.337-.289-3.32-1.258-7.403-1.944-10.935-1.838-3.963.119-7.083-.497-10.507-2.074-2.678-1.235-6.871-2.324-9.316-2.422-2.979-.118-6.314-1.276-10.103-3.505-4.038-2.376-6.873-3.319-9.907-3.295-4.802.039-12.681-3.61-16.857-7.806l-2.653-2.665 5.536-1.35c6.745-1.645 24.595-11.006 36.638-19.215 4.887-3.331 15.106-10.322 22.708-15.536C83.968 8.316 85.249 7.627 93.041 5.94c18.041-3.907 32.475 4.14 35.088 19.563 1.008 5.944-.566 11.199-4.839 16.16-1.808 2.099-3.28 4.225-3.27 4.724.009.5 1.477 2.09 3.262 3.535 2.623 2.124 3.912 2.506 6.72 1.995 5.265-.957 6.058-2.385 5.986-10.777-.048-5.656-.586-8.483-2.215-11.633-4.459-8.626-2.175-17.946 5.416-22.101 10.278-5.626 21.579-.425 23.033 10.601.407 3.085-.101 5.641-1.982 9.968-2.223 5.114-2.475 6.878-2.076 14.542l.455 8.723 4.703.213c4.324.196 10.766-2.017 10.734-3.689-.007-.346-1.095-2.001-2.419-3.679-5.905-7.481-6.634-19.79-1.631-27.554 6.208-9.635 14.774-12.904 27.54-10.511 11.72 2.197 16.667 5.026 45.394 25.961 6.877 5.011 18.416 12.357 25.643 16.323 12.505 6.862 13.393 7.187 18.381 6.721 4.82-.451 5.245-.317 5.283 1.662.056 2.934-6.167 10.265-10.827 12.755-2.098 1.121-5.578 2.072-7.733 2.113-2.155.041-6.455 1.295-9.555 2.786-4.588 2.207-6.475 2.602-10.149 2.122-3.202-.418-5.145-.158-6.69.897-2.473 1.689-8.558 3.01-16.596 3.602-16.544 1.219-22.092 1.791-22.985 2.366-.546.352-1.594 2.16-2.329 4.019-1.483 3.749-5.463 8.369-9.608 11.153-2.495 1.675-2.706 2.342-2.595 8.179.17 8.934-2.96 15.866-11.137 24.665l-6.516 7.011 4.217 4.847c6.277 7.214 8.314 12.196 8.503 20.802.296 13.435-2.865 21.068-12.139 29.305l-4.665 4.144 3.133 3.226c7.411 7.63 8.071 9.248 8.214 20.132.161 12.299-1.395 16.007-9.965 23.752-5.489 4.961-7.362 8.083-4.819 8.035.58-.011 2.253 2.545 3.717 5.68 4.617 9.886 2.796 20.291-5.201 29.733-2.097 2.476-3.808 4.75-3.802 5.054.005.303 1.166 2.188 2.58 4.188 2.08 2.942 2.593 4.857 2.691 10.044.215 11.274-6.64 20.441-15.411 20.608l-2.898.055-.468 11.221c-.429 10.3-1.094 12.739-3.504 12.844-.344.015-1.258-.705-2.03-1.601z'/%3E%3C/svg%3E");
+  background-image: var(--rx-watermark, none);
   background-repeat: no-repeat;
   background-size: contain;
   background-position: center;
-  opacity: 0.055;
+  opacity: var(--rx-watermark-opacity, 0.09);
   pointer-events: none;
   z-index: 0;
 }
@@ -211,8 +211,8 @@ button {
   flex-direction: column;
   background: #ffffff;
   border-top: none;
-  border-bottom: 2.5px solid #2A2665;
-  padding: 12px 20px 8px;
+  border-bottom: none;
+  padding: 8px 20px 2px;
   position: relative;
   z-index: 1;
 }
@@ -225,6 +225,22 @@ button {
   gap: 12px;
 }
 
+/* Two cells (one doctor + logo, or two doctors without a logo): split the width evenly */
+.aayush-header-top.header-cells-2 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+.aayush-header-top.header-cells-2 .aayush-brand-logo-img {
+  max-width: 100%;
+}
+
+/* One cell (logo alone, or one doctor without a logo): centered */
+.aayush-header-top.header-cells-1 {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
 /* Center Brand Block with official PNG lockup taking center place */
 .aayush-brand-block {
   display: flex;
@@ -234,9 +250,9 @@ button {
 }
 
 .aayush-brand-logo-img {
-  height: 104px;
+  height: 115px;
   width: auto;
-  max-width: 320px;
+  max-width: 420px;
   object-fit: contain;
   object-position: center;
   display: block;
@@ -249,13 +265,6 @@ button {
   align-items: center;
   text-align: center;
   min-width: 170px;
-}
-
-.doctor-badge-icon {
-  margin-bottom: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .aayush-doctor-col .doctor-name {
@@ -295,7 +304,7 @@ button {
 
 /* Contact & Timings Sub-Strip */
 .aayush-header-strip {
-  margin-top: 6px;
+  margin-top: 2px;
   padding: 4px 10px;
   background: linear-gradient(90deg, #2A2665 0%, #1a1744 40%, #00603a 80%, #008450 100%);
   border-radius: 4px;
@@ -349,9 +358,9 @@ button {
 .pad-patient-row {
   display: flex;
   align-items: baseline;
-  gap: 20px 28px;
+  gap: 14px;
   width: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .pad-inline-field {
@@ -362,11 +371,13 @@ button {
 }
 
 .pad-inline-field.name-field {
-  flex: 1 1 340px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pad-inline-field.date-field {
   flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .pad-inline-field.age-field {
@@ -463,6 +474,29 @@ button {
 .pad-mobile-val {
   flex: 1;
   max-width: 200px;
+}
+
+/* Age unit (Years / Months) selector next to age */
+.pad-age-unit-dropdown {
+  width: 78px;
+}
+
+.pad-age-unit-dropdown .pad-dropdown-trigger {
+  height: 28px;
+  border: none;
+  border-bottom: 1.5px dashed #9bc8b8;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #176b53;
+}
+
+.pad-age-unit-dropdown .pad-dropdown-trigger:focus,
+.pad-age-unit-dropdown .pad-dropdown-trigger.is-open {
+  border-bottom: 1.5px solid #16856f;
+  background: #f2f9f6;
 }
 
 /* --- Vitals Strip (Direct Editing) --- */
@@ -583,6 +617,79 @@ button {
   font-style: italic;
 }
 
+/* Supplements toggle (screen only) */
+.pad-supp-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #2A2665;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Toggles wrapper for Medication and Supplements */
+.pad-toggles-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pad-supp-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.pad-supp-switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.pad-supp-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.pad-supp-toggle input:checked + .pad-supp-switch {
+  background: #16856f;
+}
+
+.pad-supp-toggle input:checked + .pad-supp-switch::after {
+  transform: translateX(16px);
+}
+
+.pad-supp-toggle input:focus-visible + .pad-supp-switch {
+  box-shadow: 0 0 0 2px rgba(22, 133, 111, 0.35);
+}
+
+.pad-supp-block {
+  margin-top: 14px;
+}
+
+.pad-supp-heading {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #2A2665;
+  margin-bottom: 8px;
+}
+
 /* Medication Table */
 .pad-rx-table {
   width: 100%;
@@ -630,6 +737,33 @@ button {
   background: #f5fbf9;
 }
 
+/* Keyboard / focus highlight: tint the active row, ring the active cell */
+@media screen {
+  .pad-rx-row:focus-within {
+    background: #eef8f4;
+  }
+
+  .pad-rx-row > div:not(.col-num):not(.col-del) {
+    border-radius: 7px;
+    transition: background 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .pad-rx-row > div:not(.col-num):not(.col-del):focus-within {
+    background: #d9f2e8;
+    box-shadow: 0 0 0 2px #008450;
+  }
+
+  .pad-rx-row:focus-within .row-number {
+    color: #008450;
+  }
+
+  .pad-rx-row .pad-dropdown-trigger:focus-visible {
+    border-color: #008450;
+    box-shadow: 0 0 0 2px rgba(0, 132, 80, 0.18);
+    outline: none;
+  }
+}
+
 /* Individual Column Alignments */
 .col-num {
   text-align: center;
@@ -639,6 +773,11 @@ button {
   font-weight: 900;
   color: #2A2665;
   font-size: 13.5px;
+}
+
+/* "#" header sits on the purple header bar */
+.pad-rx-thead .col-num {
+  color: #ffffff !important;
 }
 
 .col-name {
@@ -762,6 +901,110 @@ button {
 
 .pad-custom-freq {
   margin-top: 4px;
+}
+
+/* Dropdown + "Custom…" free-text cells in the medicine table */
+.pad-custom-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.pad-custom-input {
+  height: 30px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.col-timing .pad-custom-input {
+  text-align: left;
+}
+
+/* Combo box cells (Type / Frequency / Days / Qty / Timing):
+   one input you can type into, with a caret to open the preset list */
+.pad-combo {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.pad-combo .pad-combo-input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 6px 22px 6px 6px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.pad-combo-input.align-center {
+  text-align: center;
+}
+
+.pad-combo-input.align-left {
+  text-align: left;
+}
+
+.pad-combo-input::placeholder {
+  color: #8c9fa9;
+  font-weight: 600;
+}
+
+.pad-combo-caret {
+  position: absolute;
+  top: 1.5px;
+  right: 1.5px;
+  bottom: 1.5px;
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+  color: #7d93a1;
+  cursor: pointer;
+}
+
+.pad-combo-caret svg {
+  transition: transform 0.15s;
+}
+
+.pad-combo.is-open .pad-combo-caret svg {
+  transform: rotate(180deg);
+}
+
+.pad-combo.is-open .pad-combo-input {
+  border-color: #008450;
+  box-shadow: 0 0 0 2px rgba(0, 132, 80, 0.18);
+}
+
+.pad-dose-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.pad-dose-wrap .pad-inline-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pad-cell-print {
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  overflow-wrap: anywhere;
+}
+
+.col-timing .pad-cell-print {
+  text-align: left;
 }
 
 .pad-del-btn {
@@ -1132,24 +1375,40 @@ button {
   position: absolute;
   z-index: 60;
   left: 0;
-  right: 0;
+  right: auto;
+  /* Fixed narrow menu; long options are cut with "…" (full text on hover) */
+  box-sizing: border-box;
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
   top: calc(100% + 4px);
   max-height: 220px;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 4px;
+  scrollbar-width: none;
+  padding: 2px;
   background: #ffffff;
   border: 1px solid #cfdde3;
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(18, 38, 54, 0.16);
 }
 
+.pad-dropdown-menu::-webkit-scrollbar {
+  display: none;
+}
+
 .pad-dropdown-option {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-height: 30px;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  padding: 6px 8px;
+  padding: 6px 4px;
   text-align: left;
   color: #385160;
   font-size: 12px;
@@ -1167,6 +1426,12 @@ button {
   background: #e6f5ef;
   color: #15806b;
   font-weight: 700;
+}
+
+/* Option highlighted with the arrow keys (or mouse) */
+.pad-dropdown-option.is-active {
+  background: #008450;
+  color: #ffffff;
 }
 
 /* Autocomplete for Medicine */
@@ -1780,6 +2045,17 @@ button {
   text-align: center !important;
 }
 
+.is-exporting .pad-cell-print {
+  display: block !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  color: #0F172A !important;
+}
+
+.is-exporting .col-timing .pad-cell-print {
+  text-align: left !important;
+}
+
 .is-exporting .pad-dur-print {
   font-size: 11.5px !important;
   font-weight: 600 !important;
@@ -1871,7 +2147,7 @@ button {
 
   .prescription::before {
     display: block !important;
-    opacity: 0.05 !important;
+    opacity: 0.085 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -2078,6 +2354,17 @@ button {
   .col-dur .pad-dur-print,
   .col-qty .pad-inline-input {
     text-align: center !important;
+  }
+
+  .pad-cell-print {
+    display: block !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+  }
+
+  .col-timing .pad-cell-print {
+    text-align: left !important;
   }
 
   .pad-dur-print {
@@ -2392,9 +2679,9 @@ button {
 
   .pad-patient-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 8px 10px;
+    gap: 4px;
     width: 100%;
   }
 
@@ -2419,8 +2706,9 @@ button {
   }
 
   .pad-inline-field.name-field {
-    width: 100%;
-    flex: 1 1 100%;
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .pad-patient-name-val {
@@ -2435,7 +2723,7 @@ button {
   }
 
   .pad-age-val {
-    width: 36px;
+    width: 32px;
     text-align: center;
   }
 
@@ -2453,14 +2741,25 @@ button {
     font-size: 11px;
   }
 
+  .pad-age-unit-dropdown {
+    width: 62px;
+  }
+
+  .pad-age-unit-dropdown .pad-dropdown-trigger {
+    height: 24px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
   .pad-inline-field.date-field {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     justify-content: flex-end;
+    margin-left: 0;
   }
 
   .pad-date-val {
-    width: 112px;
-    font-size: 11px;
+    width: 104px;
+    font-size: 10px;
     padding: 1px 2px;
   }
 
@@ -3164,6 +3463,23 @@ button {
   color: #7a8f9d;
 }
 
+.rec-unit-input .rec-age-unit {
+  flex: 0 0 92px;
+  margin-right: -9px;
+}
+
+.rec-unit-input .rec-age-unit span {
+  font-size: 13px;
+  color: inherit;
+}
+
+.rec-unit-input .rec-age-unit .pad-dropdown-trigger {
+  border: none;
+  border-left: 1px solid #d3e1e8;
+  border-radius: 0;
+  background: transparent;
+}
+
 .rec-dropdown .pad-dropdown-trigger {
   height: 38px;
   font-size: 13px;
@@ -3279,6 +3595,7 @@ button {
 
 .queue-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
@@ -3407,6 +3724,61 @@ button {
 .queue-del-btn:hover {
   background: #fdf2f1;
   color: #bd483b;
+}
+
+/* Edit + Remove: two big buttons side by side */
+.queue-btn-row {
+  flex: 1 0 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.queue-btn-row .queue-big-btn {
+  flex: 1;
+}
+
+.queue-big-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.queue-big-btn.queue-edit-btn {
+  background: #f0eef9;
+  border: 1.5px solid #c9c3e6;
+  color: #2A2665;
+}
+.queue-big-btn.queue-edit-btn:hover {
+  background: #e2def5;
+  border-color: #51477f;
+}
+
+.queue-big-btn.queue-del-btn {
+  background: #fdf2f1;
+  border: 1.5px solid #f0c9c4;
+  color: #bd483b;
+  padding: 0 14px;
+  border-radius: 8px;
+  display: inline-flex;
+}
+.queue-big-btn.queue-del-btn:hover {
+  background: #fbe3e0;
+  border-color: #bd483b;
+  color: #a33a2e;
+}
+
+.queue-item.is-editing {
+  border-color: #51477f !important;
+  box-shadow: 0 0 0 2px rgba(81, 71, 127, 0.18);
 }
 
 /* --- Doctor Queue Banner & Drawer --- */
@@ -4028,4 +4400,68 @@ iframe#netlify-hud,
   opacity: 0 !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+/* Settings: logo & watermark pickers */
+.brand-image-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.brand-image-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+
+.brand-image-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.brand-image-preview {
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F8FAFC;
+  border-radius: 8px;
+  color: #94A3B8;
+  font-size: 12px;
+}
+
+.brand-image-preview img {
+  max-height: 80px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.brand-image-card small {
+  font-size: 11px;
+  color: #64748B;
+}
+
+.brand-image-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.brand-image-actions .btn {
+  cursor: pointer;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .brand-image-grid {
+    grid-template-columns: 1fr;
+  }
 }

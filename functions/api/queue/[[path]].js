@@ -56,8 +56,9 @@ export async function onRequest({ request, env, params }) {
     if (request.method === 'POST') {
       const patient = await request.json();
       if (!patient?.id) return json({ error: 'Missing patient id' }, 400);
+      // Edit keeps the patient's place in the queue (updated_at is the sort key); a new patient goes to the end
       await db.prepare(`INSERT INTO queue_patients (id, payload, updated_at) VALUES (?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`)
+        ON CONFLICT(id) DO UPDATE SET payload = excluded.payload`)
         .bind(String(patient.id), JSON.stringify(patient), Date.now()).run();
       return json(patient);
     }

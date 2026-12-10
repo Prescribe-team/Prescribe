@@ -7,7 +7,15 @@
     "website": "",
     "pharmacy": "संजिवन मेडिकल अँड जनरल स्टोअर्स",
     "pharmacyAddress": "शॉप नं. 1, हरपळे बिल्डिंग, रूम नं. 186, माळवाडी रोड जवळ, आहाळवाडी, पुणे",
-    "pharmacyPhone": "9860402691"
+    "pharmacyPhone": "9860402691",
+    "altPhone": "",
+    "logo": "/aayush-clinic-logo-2026.png",
+    "singleDoctorLogoSide": "left",
+    "watermark": "/family-watermark-logo.png",
+    "watermarkOpacity": 0.09,
+    "phoneLabel": "मो.",
+    "hoursLabel": "वेळ:",
+    "registrationLabel": "रजि. नं. -"
   },
   "doctors": [
     {

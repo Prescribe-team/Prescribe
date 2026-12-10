@@ -31,6 +31,8 @@ import {
   Download,
   Upload,
   Loader2,
+  Pencil,
+  Save,
   X
 } from 'lucide-react';
 import './styles.css';
@@ -43,6 +45,7 @@ import {
   getLocalQueue,
   removePatient,
   subscribeToQueue,
+  updatePatientDetails,
   updatePatientStatus
 } from './lib/supabase.js';
 
@@ -55,36 +58,67 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
-const medicines = [
-  'AMOXICILLIN 500MG',
-  'AZITHROMYCIN 500MG',
-  'CETIRIZINE 10MG',
-  'DICLOFENAC 50MG',
-  'IBUPROFEN 400MG',
-  'LEVOCETIRIZINE 5MG',
-  'MONTELUKAST 10MG',
-  'OMEPRAZOLE 20MG',
-  'ORS SACHET',
-  'PANTOPRAZOLE 40MG',
-  'PARACETAMOL 650MG',
-  'VITAMIN D3 60K'
+const types = [
+  'Tablet', 'Capsule', 'Syrup', 'Suspension', 'Injection', 'Cream', 'Gel', 'Ointment', 'Drops',
+  'Eye Drop', 'Ear Drop', 'Nasal Drop', 'Mouth Drop', 'Inhaler', 'Powder'
 ];
 
-const types = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Ointment', 'Drops', 'Inhaler', 'Powder', 'Suspension', 'Other'];
-const frequencies = ['1-0-1', '1-1-1', '1-0-0', '0-1-0', '0-0-1', '1-1-0', '0-1-1', '1-1-1-1', 'SOS', 'Once Daily', 'Twice Daily', 'Thrice Daily', 'Custom'];
-const timings = ['After Food', 'Before Food', 'With Food', 'Empty Stomach', 'At Bedtime', 'Morning', 'Evening', 'Any Time'];
+// Dosage unit shown automatically (screen + print) for each medicine type
+const DOSAGE_UNITS = {
+  Tablet: 'Tab',
+  Capsule: 'Cap',
+  Syrup: 'ml',
+  Suspension: 'ml',
+  Injection: 'Inj',
+  Drops: 'Drops',
+  'Eye Drop': 'Drops',
+  'Ear Drop': 'Drops',
+  'Nasal Drop': 'Drops',
+  'Mouth Drop': 'Drops',
+  Inhaler: 'Puffs',
+  Powder: 'Sachet'
+};
+
+const ML_STEPS = ['1', '1.5', '2', '2.5', '3', '3.5', '4', '5', '6', '7', '8', '9', '10'];
+const frequencies = [
+  '1-X-1', '1-1-1', '1-X-X', 'X-1-X', 'X-X-1', '1-1-X', 'X-1-1', '1-1-1-1',
+  ...ML_STEPS.map((n) => `${n}ml-${n}ml-${n}ml`),
+  'SOS', 'Once Daily', 'Twice Daily', 'Thrice Daily'
+];
+const durationOptions = ['1', '2', '3', '4', '5', '6', '7', '10', '14', '15', '21', '30'].map((d) => ({
+  value: d,
+  label: `${d} ${d === '1' ? 'Day' : 'Days'}`
+}));
+const qtyOptions = Array.from({ length: 10 }, (_, i) => String(i + 1));
+const timings = ['After Food', 'Before Food', 'With Food', 'Empty Stomach', 'Morning', 'Afternoon', 'Evening', 'Night', 'At Bedtime', 'Any Time'];
 
 const emptyMedicine = () => ({
   name: '',
   type: 'Tablet',
   dosage: '',
-  frequency: '1-0-1',
+  frequency: '1-X-1',
   duration: '5',
   durationUnit: 'Days',
   qty: '',
   timing: 'After Food',
-  frequencyCustom: false
+  custom: {}
 });
+
+// Show zeros in a frequency pattern as "X" (e.g. 1-0-1 -> 1-X-1)
+const zeroToX = (val) =>
+  String(val || '')
+    .split('-')
+    .map((part) => (part.trim() === '0' ? 'X' : part))
+    .join('-');
+
+const isNumericDose = (val) => /^\s*(\d+(\.\d+)?|\d*\s*[½¼¾])\s*$/.test(String(val || ''));
+
+const formatDosage = (dosage, type) => {
+  const val = String(dosage || '').trim();
+  if (!val) return '';
+  const unit = DOSAGE_UNITS[type];
+  return unit && isNumericDose(val) ? `${val} ${unit}` : val;
+};
 
 const formatDaysForPrint = (val) => {
   if (!val) return '';
@@ -115,8 +149,46 @@ const blankClinic = {
   website: '',
   pharmacy: 'संजिवन मेडिकल अँड जनरल स्टोअर्स',
   pharmacyAddress: 'शॉप नं. 1, हरपळे बिल्डिंग, रूम नं. 186, माळवाडी रोड जवळ, आहाळवाडी, पुणे',
-  pharmacyPhone: ''
+  pharmacyPhone: '',
+  // Letterhead & branding
+  altPhone: '',
+  logo: '/aayush-clinic-logo-2026.png',
+  singleDoctorLogoSide: 'left',
+  watermark: '/family-watermark-logo.png',
+  watermarkOpacity: 0.09,
+  phoneLabel: 'मो.',
+  hoursLabel: 'वेळ:',
+  registrationLabel: 'रजि. नं. -'
 };
+
+// The letterhead has room for at most two doctors
+const MAX_DOCTORS = 2;
+
+// Fill in any settings missing from older saved data and enforce the doctor limit
+const normalizeClinic = (clinic) => ({ ...blankClinic, ...(clinic || {}) });
+const normalizeDoctors = (list) => (Array.isArray(list) ? list.slice(0, MAX_DOCTORS) : []);
+
+// Shrink an uploaded image so settings stay small enough to sync (max side in px)
+const imageFileToDataUrl = (file, maxSide = 900) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the image'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Not a valid image'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const webp = canvas.toDataURL('image/webp', 0.9);
+        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 
 const defaultDoctors = [
   {
@@ -157,10 +229,23 @@ function CaduceusLogo({ size = 52, className = '' }) {
   );
 }
 
+const AGE_UNIT_OPTIONS = [
+  { value: 'Yrs', label: 'Years' },
+  { value: 'Months', label: 'Months' }
+];
+
+function formatAge(age, unit = 'Yrs') {
+  const n = Number(age);
+  if (unit === 'Months') return `${age} ${n === 1 ? 'month' : 'months'}`;
+  return `${age} ${n === 1 ? 'year' : 'years'}`;
+}
+
 function InlineDropdown({ value = '', options = [], onChange, placeholder = 'Select', className = '' }) {
   const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const root = useRef(null);
   const trigger = useRef(null);
+  const menu = useRef(null);
 
   useEffect(() => {
     const outside = (e) => {
@@ -170,12 +255,48 @@ function InlineDropdown({ value = '', options = [], onChange, placeholder = 'Sel
     return () => document.removeEventListener('pointerdown', outside);
   }, []);
 
-  const selected = options.map((item) => (typeof item === 'string' ? { value: item, label: item } : item)).find((item) => item.value === value);
+  const normalized = options.map((item) => (typeof item === 'string' ? { value: item, label: item } : item));
+  const selected = normalized.find((item) => item.value === value);
+
+  const openMenu = () => {
+    setActiveIdx(Math.max(normalized.findIndex((item) => item.value === value), 0));
+    setOpen(true);
+  };
 
   const choose = (val) => {
     onChange(val);
     setOpen(false);
     trigger.current?.focus();
+  };
+
+  // Keep the keyboard-highlighted option scrolled into view
+  useEffect(() => {
+    if (!open || activeIdx < 0) return;
+    menu.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIdx]);
+
+  const onTriggerKeyDown = (e) => {
+    if (!open) return;
+    const count = normalized.length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => (i + 1) % count);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => (i - 1 + count) % count);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIdx(count - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (normalized[activeIdx]) choose(normalized[activeIdx].value);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      setOpen(false);
+    }
   };
 
   return (
@@ -186,22 +307,27 @@ function InlineDropdown({ value = '', options = [], onChange, placeholder = 'Sel
         className={`pad-dropdown-trigger ${open ? 'is-open' : ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={onTriggerKeyDown}
+        onBlur={() => setOpen(false)}
       >
         <span className={selected ? 'val-text' : 'placeholder-text'}>{selected?.label || placeholder}</span>
         <ChevronDown size={13} className="no-print dropdown-caret" />
       </button>
       {open && (
-        <div className="pad-dropdown-menu" role="listbox">
-          {options.map((item) => {
-            const opt = typeof item === 'string' ? { value: item, label: item } : item;
+        <div className="pad-dropdown-menu" role="listbox" ref={menu}>
+          {normalized.map((opt, idx) => {
             return (
               <button
                 type="button"
                 role="option"
+                tabIndex={-1}
                 aria-selected={value === opt.value}
                 key={opt.value}
-                className={`pad-dropdown-option ${value === opt.value ? 'is-selected' : ''}`}
+                title={opt.label}
+                className={`pad-dropdown-option ${value === opt.value ? 'is-selected' : ''} ${activeIdx === idx ? 'is-active' : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => choose(opt.value)}
               >
                 {opt.label}
@@ -212,6 +338,194 @@ function InlineDropdown({ value = '', options = [], onChange, placeholder = 'Sel
       )}
     </div>
   );
+}
+
+// Combo box for the medicine table: type any custom value directly, or pick
+// one of the preset options. The list opens when you type (filtered), click
+// the field / caret, or press Enter / Alt+↓ (full list). Prints only the value.
+function ComboCell({ value = '', options, onChange, placeholder, transform, printText, className = '', align = 'center' }) {
+  const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const input = useRef(null);
+  const menu = useRef(null);
+
+  const normalized = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
+  const text = String(value || '');
+  const q = text.trim().toLowerCase();
+  const list =
+    showAll || !q
+      ? normalized
+      : normalized.filter((o) => o.value.toLowerCase().includes(q) || o.label.toLowerCase().includes(q));
+  const menuVisible = open && list.length > 0;
+
+  const openAll = () => {
+    const current = normalized.findIndex((o) => o.value === text);
+    setShowAll(true);
+    setActiveIdx(Math.max(current, 0));
+    setOpen(true);
+  };
+
+  const commit = (val) => onChange(transform ? transform(val) : val);
+
+  const choose = (opt) => {
+    commit(opt.value);
+    setOpen(false);
+    input.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!menuVisible) return;
+    menu.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  }, [menuVisible, activeIdx]);
+
+  const onKeyDown = (e) => {
+    if (!menuVisible) {
+      if (e.key === 'Enter' || (e.altKey && e.key === 'ArrowDown') || e.key === 'F4') {
+        e.preventDefault();
+        openAll();
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => (i + 1) % list.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => (i - 1 + list.length) % list.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (list[activeIdx]) choose(list[activeIdx]);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      setOpen(false);
+    }
+  };
+
+  const shown = printText !== undefined ? printText : text;
+
+  return (
+    <>
+      <div className={`pad-combo no-print ${menuVisible ? 'is-open' : ''} ${className}`}>
+        <input
+          ref={input}
+          type="text"
+          className={`pad-inline-input pad-combo-input align-${align}`}
+          placeholder={placeholder}
+          value={text}
+          aria-expanded={menuVisible}
+          aria-autocomplete="list"
+          onChange={(e) => {
+            commit(e.target.value);
+            setShowAll(false);
+            setActiveIdx(0);
+            setOpen(!!e.target.value.trim());
+          }}
+          onMouseDown={() => (open ? setOpen(false) : openAll())}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onKeyDown}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          className="pad-combo-caret"
+          aria-label="Show options"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            input.current?.focus();
+            if (menuVisible) setOpen(false);
+            else openAll();
+          }}
+        >
+          <ChevronDown size={13} />
+        </button>
+        {menuVisible && (
+          <div className="pad-dropdown-menu" role="listbox" ref={menu}>
+            {list.map((opt, idx) => (
+              <button
+                type="button"
+                role="option"
+                tabIndex={-1}
+                key={opt.value}
+                title={opt.label}
+                aria-selected={text === opt.value}
+                className={`pad-dropdown-option ${text === opt.value ? 'is-selected' : ''} ${activeIdx === idx ? 'is-active' : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => choose(opt)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <span className="print-only pad-cell-print">{shown}</span>
+    </>
+  );
+}
+
+// Spreadsheet-style arrow-key navigation for the medicine tables.
+// Up/Down move to the same column in the previous/next row; Left/Right move
+// between the editable columns of the row. In text boxes Left/Right only
+// leave the cell when the caret is already at that edge (or all text is selected).
+const NAV_FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), .pad-dropdown-trigger';
+
+function navFocusables(container) {
+  if (!container) return [];
+  return [...container.querySelectorAll(NAV_FOCUSABLE)].filter(
+    (el) => !el.closest('.col-del') && el.offsetParent !== null
+  );
+}
+
+function focusNavTarget(el) {
+  if (!el) return;
+  el.focus();
+  if (el.tagName === 'INPUT' && typeof el.select === 'function') el.select();
+}
+
+function handleRxGridKeyDown(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+
+  const el = e.target;
+  if (!el.matches || !el.matches(NAV_FOCUSABLE)) return;
+  // Up/Down belong to an open dropdown menu; Left/Right still move cells
+  if (el.getAttribute('aria-expanded') === 'true' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
+
+  const row = el.closest('.pad-rx-row');
+  const tbody = e.currentTarget;
+  if (!row || !tbody.contains(row)) return;
+
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const forward = e.key === 'ArrowRight';
+    if (el.tagName === 'INPUT') {
+      const len = el.value.length;
+      const { selectionStart: start, selectionEnd: end } = el;
+      const allSelected = start === 0 && end === len;
+      const atEdge = start === end && (forward ? end === len : start === 0);
+      if (len > 0 && !allSelected && !atEdge) return; // normal caret movement
+    }
+    const items = navFocusables(row);
+    const target = items[items.indexOf(el) + (forward ? 1 : -1)];
+    if (target) {
+      e.preventDefault();
+      focusNavTarget(target);
+    }
+    return;
+  }
+
+  // Up / Down: same column in the neighbouring row
+  const rows = [...tbody.querySelectorAll(':scope > .pad-rx-row')];
+  const targetRow = rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!targetRow) return;
+  const cell = [...row.children].find((c) => c.contains(el));
+  const colIdx = [...row.children].indexOf(cell);
+  const subIdx = navFocusables(cell).indexOf(el);
+  const targetCellItems = navFocusables(targetRow.children[colIdx]);
+  const target = targetCellItems[Math.min(Math.max(subIdx, 0), targetCellItems.length - 1)];
+  e.preventDefault();
+  focusNavTarget(target || navFocusables(targetRow)[0]);
 }
 
 function MedicineSearch({ value, onChange, onSelectMedicine }) {
@@ -232,7 +546,12 @@ function MedicineSearch({ value, onChange, onSelectMedicine }) {
 
   // Real-time search with debounce
   useEffect(() => {
-    if (!open) return;
+    if (!open || !value || !value.trim()) {
+      clearTimeout(debounceRef.current);
+      setSuggestions([]);
+      setLoading(false);
+      return;
+    }
 
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
@@ -246,7 +565,7 @@ function MedicineSearch({ value, onChange, onSelectMedicine }) {
       } finally {
         setLoading(false);
       }
-    }, value ? 180 : 0);
+    }, 180);
 
     return () => clearTimeout(debounceRef.current);
   }, [value, open]);
@@ -268,24 +587,26 @@ function MedicineSearch({ value, onChange, onSelectMedicine }) {
         value={value}
         autoCapitalize="characters"
         style={{ textTransform: 'uppercase' }}
-        onFocus={() => {
-          setOpen(true);
-        }}
         onChange={(e) => {
-          onChange(e.target.value.toUpperCase());
-          setOpen(true);
+          const next = e.target.value.toUpperCase();
+          onChange(next);
+          setOpen(!!next.trim());
         }}
+        onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
+          const menuVisible = open && suggestions.length > 0;
           if (e.key === 'Escape') setOpen(false);
-          if (e.key === 'ArrowDown') {
+          // While the suggestion menu is showing, Up/Down move the highlight.
+          // Otherwise they bubble up to the table's row navigation.
+          if (e.key === 'ArrowDown' && menuVisible) {
             e.preventDefault();
-            setHighlightIdx((prev) => (prev + 1) % (suggestions.length || 1));
+            setHighlightIdx((prev) => (prev + 1) % suggestions.length);
           }
-          if (e.key === 'ArrowUp') {
+          if (e.key === 'ArrowUp' && menuVisible) {
             e.preventDefault();
-            setHighlightIdx((prev) => (prev - 1 + suggestions.length) % (suggestions.length || 1));
+            setHighlightIdx((prev) => (prev - 1 + suggestions.length) % suggestions.length);
           }
-          if (e.key === 'Enter' && open && suggestions.length > 0) {
+          if (e.key === 'Enter' && menuVisible) {
             e.preventDefault();
             handleSelect(suggestions[highlightIdx] || suggestions[0]);
           }
@@ -295,7 +616,7 @@ function MedicineSearch({ value, onChange, onSelectMedicine }) {
         <div className="pad-dropdown-menu pad-autocomplete-menu" role="listbox">
           {loading && (
             <div className="med-search-hint">
-              <Loader2 size={12} className="spin" /> Searching medical database...
+              <Loader2 size={12} className="spin" /> Searching saved medicines...
             </div>
           )}
           {suggestions.map((item, idx) => (
@@ -377,7 +698,7 @@ export default function App() {
   }));
 
   const [doctors, setDoctors] = useState(() =>
-    savedSettings?.doctors?.length ? savedSettings.doctors : oldProfile.doctorName ? [{ ...blankProfile, ...oldProfile, id: 'legacy' }] : defaultDoctors
+    normalizeDoctors(savedSettings?.doctors?.length ? savedSettings.doctors : oldProfile.doctorName ? [{ ...blankProfile, ...oldProfile, id: 'legacy' }] : defaultDoctors)
   );
   const [doctorId, setDoctorId] = useState(() => savedSettings?.doctorId || savedSettings?.doctors?.[0]?.id || defaultDoctors[0].id);
 
@@ -396,12 +717,13 @@ export default function App() {
       return {
         name: next.name || '',
         age: next.age || '',
+        ageUnit: next.ageUnit || 'Yrs',
         gender: next.gender || 'Male',
         mobile: next.mobile || '',
         date: next.date || getTodayStr()
       };
     }
-    return { name: '', age: '', gender: 'Male', mobile: '', date: getTodayStr() };
+    return { name: '', age: '', ageUnit: 'Yrs', gender: 'Male', mobile: '', date: getTodayStr() };
   });
   const [vitals, setVitals] = useState(() => {
     const initQ = getLocalQueue();
@@ -428,6 +750,9 @@ export default function App() {
     return { diagnosis: '', notes: '', advice: '', followup: '' };
   });
   const [rx, setRx] = useState([emptyMedicine()]);
+  const [supplements, setSupplements] = useState([emptyMedicine()]);
+  const [showSupplements, setShowSupplements] = useState(false);
+  const [showMedication, setShowMedication] = useState(true);
 
   // Modals & UI States
   const [settingsModal, setSettingsModal] = useState(false);
@@ -441,11 +766,14 @@ export default function App() {
   const [recPatient, setRecPatient] = useState({
     name: '',
     age: '',
+    ageUnit: 'Yrs',
     gender: 'Male',
     mobile: '',
     date: getTodayStr(),
     weight: '',
     height: '',
+    expectedWeight: '',
+    bsl: '',
     bp: '',
     temperature: '',
     pulse: '',
@@ -453,10 +781,16 @@ export default function App() {
     chief_complaint: ''
   });
   const [recSubmitting, setRecSubmitting] = useState(false);
+  const [editingPatientId, setEditingPatientId] = useState(null);
+  const lastAppliedEdit = useRef({ id: null, updatedAt: null });
 
   const profile = { ...(doctors.find((d) => d.id === doctorId) || doctors[0] || blankProfile), ...clinicInfo };
-  const dr1 = doctors.find((d) => d.id === 'dr-nilesh-kadam') || doctors[0] || defaultDoctors[0];
-  const dr2 = doctors.find((d) => d.id === 'dr-smita-kadam') || doctors[1] || defaultDoctors[1];
+  // Letterhead doctors in settings order: first on the left, second on the right
+  const headerDoctors = doctors.slice(0, MAX_DOCTORS);
+  const watermarkStyle = {
+    '--rx-watermark': clinicInfo.watermark ? `url(${JSON.stringify(clinicInfo.watermark)})` : 'none',
+    '--rx-watermark-opacity': clinicInfo.watermarkOpacity ?? blankClinic.watermarkOpacity
+  };
 
   const notify = (m) => {
     setToast(m);
@@ -500,8 +834,8 @@ export default function App() {
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data && (data.clinic || data.doctors)) {
-            if (data.clinic) setClinicInfo(data.clinic);
-            if (data.doctors && data.doctors.length) setDoctors(data.doctors);
+            if (data.clinic) setClinicInfo(normalizeClinic(data.clinic));
+            if (data.doctors && data.doctors.length) setDoctors(normalizeDoctors(data.doctors));
             if (data.doctorId) setDoctorId(data.doctorId);
             localStorage.setItem('doctorSettings', JSON.stringify(data));
             return;
@@ -516,8 +850,8 @@ export default function App() {
         if (staticRes.ok) {
           const data = await staticRes.json();
           if (isMounted && data && (data.clinic || data.doctors)) {
-            if (data.clinic) setClinicInfo(data.clinic);
-            if (data.doctors && data.doctors.length) setDoctors(data.doctors);
+            if (data.clinic) setClinicInfo(normalizeClinic(data.clinic));
+            if (data.doctors && data.doctors.length) setDoctors(normalizeDoctors(data.doctors));
             if (data.doctorId) setDoctorId(data.doctorId);
             localStorage.setItem('doctorSettings', JSON.stringify(data));
           }
@@ -548,6 +882,7 @@ export default function App() {
         setPatient({
           name: next.name || '',
           age: next.age || '',
+          ageUnit: next.ageUnit || 'Yrs',
           gender: next.gender || 'Male',
           mobile: next.mobile || '',
           date: next.date || getTodayStr()
@@ -569,19 +904,52 @@ export default function App() {
           followup: ''
         });
         setRx([emptyMedicine()]);
+        setSupplements([emptyMedicine()]);
+        setShowSupplements(false);
+        setShowMedication(true);
 
         if (next.status !== 'with_doctor') {
           updatePatientStatus(next.id, 'with_doctor');
+        }
+      } else {
+        // Reception edited the patient currently on the pad: pull in the new details
+        const rec = queue.find((p) => String(p.id) === String(currentPatientId));
+        const seen = lastAppliedEdit.current;
+        if (rec?.updatedAt && !(seen.id === rec.id && seen.updatedAt === rec.updatedAt)) {
+          lastAppliedEdit.current = { id: rec.id, updatedAt: rec.updatedAt };
+          setPatient((s) => ({
+            ...s,
+            name: rec.name || '',
+            age: rec.age || '',
+            ageUnit: rec.ageUnit || 'Yrs',
+            gender: rec.gender || s.gender,
+            mobile: rec.mobile || s.mobile,
+            date: rec.date || s.date
+          }));
+          setVitals((v) => ({
+            ...v,
+            weight: rec.weight || '',
+            height: rec.height || '',
+            expectedWeight: rec.expectedWeight || '',
+            bsl: rec.bsl || '',
+            bp: rec.bp || '',
+            temperature: rec.temperature || '',
+            pulse: rec.pulse || '',
+            spo2: rec.spo2 || ''
+          }));
         }
       }
     } else {
       // Queue is completely empty! Clean up doctor's prescription pad.
       if (currentPatientId || patient.name) {
         setCurrentPatientId(null);
-        setPatient({ name: '', age: '', gender: 'Male', mobile: '', date: getTodayStr() });
+        setPatient({ name: '', age: '', ageUnit: 'Yrs', gender: 'Male', mobile: '', date: getTodayStr() });
         setVitals({ weight: '', height: '', expectedWeight: '', bsl: '', bp: '', temperature: '', pulse: '', spo2: '' });
         setClinical({ diagnosis: '', notes: '', advice: '', followup: '' });
         setRx([emptyMedicine()]);
+        setSupplements([emptyMedicine()]);
+        setShowSupplements(false);
+        setShowMedication(true);
       }
     }
   }, [queue, currentPatientId, role]);
@@ -593,16 +961,159 @@ export default function App() {
     }));
   const changeVitals = (key) => (e) => setVitals((s) => ({ ...s, [key]: e.target.value }));
   const changeClinical = (key) => (e) => setClinical((s) => ({ ...s, [key]: e.target.value }));
-  const updateRx = (i, k, v) =>
-    setRx((a) =>
-      a.map((m, n) => {
-        if (n !== i) return m;
-        const val = (k === 'name' || k === 'qty') && typeof v === 'string' ? v.toUpperCase() : v;
-        return { ...m, [k]: val };
-      })
+  // Row operations shared by the medicine and supplement tables
+  const makeRxOps = (setList) => ({
+    update: (i, k, v) =>
+      setList((a) =>
+        a.map((m, n) => {
+          if (n !== i) return m;
+          const val = (k === 'name' || k === 'qty') && typeof v === 'string' ? v.toUpperCase() : v;
+          return { ...m, [k]: val };
+        })
+      ),
+    add: () => setList((a) => [...a, emptyMedicine()]),
+    remove: (index) => setList((a) => (a.length > 1 ? a.filter((_, n) => n !== index) : [emptyMedicine()]))
+  });
+
+  const renderMedTable = (list, setList, nameLabel, addLabel) => {
+    const ops = makeRxOps(setList);
+    return (
+      <>
+        <div className="pad-rx-table">
+          <div className="pad-rx-thead">
+            <div className="col-num">#</div>
+            <div className="col-name">{nameLabel}</div>
+            <div className="col-type">Type</div>
+            <div className="col-dose">Dosage</div>
+            <div className="col-freq">Frequency</div>
+            <div className="col-dur">Days</div>
+            <div className="col-qty">No. of Tablets / Bottles</div>
+            <div className="col-timing">Timing / Instructions</div>
+            <div className="col-del no-print"></div>
+          </div>
+
+          <div className="pad-rx-tbody" onKeyDown={handleRxGridKeyDown}>
+            {list.map((m, index) => {
+              const hasAnyMed = list.some((item) => item.name && item.name.trim());
+              const isTrailingEmpty = hasAnyMed && (!m.name || !m.name.trim());
+              return (
+                <div className={`pad-rx-row ${isTrailingEmpty ? 'rx-row-empty' : ''}`} key={index}>
+                  <div className="col-num">
+                    <span className="row-number">{index + 1}</span>
+                  </div>
+
+                <div className="col-name">
+                  <MedicineSearch
+                    value={m.name}
+                    onChange={(val) => ops.update(index, 'name', val)}
+                    onSelectMedicine={(med) => {
+                      setList((list) =>
+                        list.map((item, n) => {
+                          if (n !== index) return item;
+                          // Refill every column the doctor saved for this medicine
+                          return {
+                            ...item,
+                            name: med.name,
+                            type: med.type || item.type,
+                            frequency: med.frequency || item.frequency,
+                            duration: med.duration || item.duration,
+                            qty: med.qty || item.qty,
+                            timing: med.timing || item.timing,
+                            custom: {},
+                            frequencyCustom: false
+                          };
+                        })
+                      );
+                    }}
+                  />
+                </div>
+
+                <div className="col-type">
+                  <ComboCell
+                    value={m.type}
+                    options={types}
+                    onChange={(val) => ops.update(index, 'type', val)}
+                    placeholder="Type"
+                  />
+                </div>
+
+                <div className="col-dose">
+                  <div className="pad-dose-wrap no-print">
+                    <input
+                      type="text"
+                      className="pad-inline-input"
+                      placeholder="e.g. 1"
+                      value={m.dosage}
+                      onChange={(e) => ops.update(index, 'dosage', e.target.value)}
+                    />
+                  </div>
+                  <span className="print-only pad-cell-print">{formatDosage(m.dosage, m.type)}</span>
+                </div>
+
+                <div className="col-freq">
+                  <ComboCell
+                    value={m.frequency}
+                    options={frequencies}
+                    onChange={(val) => ops.update(index, 'frequency', val)}
+                    transform={zeroToX}
+                    printText={zeroToX(m.frequency)}
+                    placeholder="e.g. 1-X-1"
+                  />
+                </div>
+
+                <div className="col-dur">
+                  <ComboCell
+                    value={m.duration}
+                    options={durationOptions}
+                    onChange={(val) => ops.update(index, 'duration', val)}
+                    printText={formatDaysForPrint(m.duration)}
+                    placeholder="Days"
+                  />
+                </div>
+
+                <div className="col-qty">
+                  <ComboCell
+                    value={m.qty || ''}
+                    options={qtyOptions}
+                    onChange={(val) => ops.update(index, 'qty', val)}
+                    placeholder="Qty"
+                  />
+                </div>
+
+                <div className="col-timing">
+                  <ComboCell
+                    value={m.timing}
+                    options={timings}
+                    onChange={(val) => ops.update(index, 'timing', val)}
+                    placeholder="Timing"
+                    align="left"
+                  />
+                </div>
+
+                <div className="col-del no-print">
+                  <button
+                    type="button"
+                    className="pad-del-btn"
+                    title="Remove this medicine"
+                    onClick={() => ops.remove(index)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          </div>
+        </div>
+
+        <div className="pad-add-wrap no-print">
+          <button type="button" className="pad-add-med-btn" onClick={ops.add}>
+            <Plus size={16} /> {addLabel}
+          </button>
+        </div>
+      </>
     );
-  const addMedicine = () => setRx((a) => [...a, emptyMedicine()]);
-  const removeMedicine = (index) => setRx((a) => (a.length > 1 ? a.filter((_, n) => n !== index) : [emptyMedicine()]));
+  };
 
   const exportSettingsJson = () => {
     const currentSettings = { clinic: clinicInfo, doctors, doctorId, exportedAt: new Date().toISOString() };
@@ -623,8 +1134,8 @@ export default function App() {
     reader.onload = (evt) => {
       try {
         const data = JSON.parse(evt.target.result);
-        if (data.clinic) setClinicInfo(data.clinic);
-        if (data.doctors && data.doctors.length) setDoctors(data.doctors);
+        if (data.clinic) setClinicInfo(normalizeClinic(data.clinic));
+        if (data.doctors && data.doctors.length) setDoctors(normalizeDoctors(data.doctors));
         if (data.doctorId) setDoctorId(data.doctorId);
         notify('Settings loaded from JSON. Click Save to apply.');
       } catch (err) {
@@ -632,6 +1143,18 @@ export default function App() {
       }
     };
     reader.readAsText(file);
+  };
+
+  const uploadBrandImage = (key) => async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      setClinicInfo((s) => ({ ...s, [key]: dataUrl }));
+    } catch (err) {
+      notify(err.message || 'Could not load the image');
+    }
   };
 
   const saveProfile = async () => {
@@ -652,12 +1175,65 @@ export default function App() {
     }
   };
 
+  const blankRecPatient = () => ({
+    name: '',
+    age: '',
+    ageUnit: 'Yrs',
+    gender: 'Male',
+    mobile: '',
+    date: getTodayStr(),
+    weight: '',
+    height: '',
+    expectedWeight: '',
+    bsl: '',
+    bp: '',
+    temperature: '',
+    pulse: '',
+    spo2: '',
+    chief_complaint: ''
+  });
+
+  // Load a queued patient into the intake form for editing
+  const startEditPatient = (p) => {
+    setEditingPatientId(p.id);
+    const blank = blankRecPatient();
+    setRecPatient(Object.fromEntries(Object.keys(blank).map((k) => [k, p[k] ?? blank[k]])));
+    document.querySelector('.reception-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => document.getElementById('rec-patient-name')?.focus(), 50);
+  };
+
+  const cancelEditPatient = () => {
+    setEditingPatientId(null);
+    setRecPatient(blankRecPatient());
+  };
+
   // Receptionist submits patient intake
   const handleReceptionSubmit = async (e, openInDoctor = false) => {
     e?.preventDefault();
     if (!recPatient.name.trim()) {
       notify('Please enter the patient name');
       document.getElementById('rec-patient-name')?.focus();
+      return;
+    }
+
+    if (editingPatientId) {
+      setRecSubmitting(true);
+      try {
+        const updated = await updatePatientDetails(editingPatientId, recPatient);
+        if (!updated) {
+          notify('This patient is no longer in the queue');
+        } else {
+          setQueue((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+          notify(`Patient "${updated.name}" updated`);
+        }
+        setEditingPatientId(null);
+        setRecPatient(blankRecPatient());
+      } catch (err) {
+        console.error('Failed to update patient:', err);
+        notify('Failed to update patient. Please retry.');
+      } finally {
+        setRecSubmitting(false);
+      }
       return;
     }
 
@@ -677,6 +1253,7 @@ export default function App() {
         setPatient({
           name: added.name || '',
           age: added.age || '',
+          ageUnit: added.ageUnit || 'Yrs',
           gender: added.gender || 'Male',
           mobile: added.mobile || '',
           date: added.date || getTodayStr()
@@ -705,11 +1282,14 @@ export default function App() {
       setRecPatient({
         name: '',
         age: '',
+        ageUnit: 'Yrs',
         gender: 'Male',
         mobile: '',
         date: getTodayStr(),
         weight: '',
         height: '',
+        expectedWeight: '',
+        bsl: '',
         bp: '',
         temperature: '',
         pulse: '',
@@ -744,7 +1324,7 @@ export default function App() {
     }
 
     // Permanently save all prescribed medicines into custom-medicines.json forever!
-    saveMedicinesList(rx);
+    saveMedicinesList([...rx, ...supplements]);
 
     // Trigger browser print
     window.print();
@@ -759,6 +1339,8 @@ export default function App() {
     // Reset medicine & clinical notes for next patient
     setClinical({ diagnosis: '', notes: '', advice: '', followup: '' });
     setRx([emptyMedicine()]);
+    setSupplements([emptyMedicine()]);
+    setShowSupplements(false);
 
     // Next patient will automatically be loaded by queue useEffect!
     const remaining = queue.filter((p) => p.id !== finishedId);
@@ -768,6 +1350,7 @@ export default function App() {
       setPatient({
         name: next.name || '',
         age: next.age || '',
+        ageUnit: next.ageUnit || 'Yrs',
         gender: next.gender || 'Male',
         mobile: next.mobile || '',
         date: next.date || getTodayStr()
@@ -775,6 +1358,8 @@ export default function App() {
       setVitals({
         weight: next.weight || '',
         height: next.height || '',
+        expectedWeight: next.expectedWeight || '',
+        bsl: next.bsl || '',
         bp: next.bp || '',
         temperature: next.temperature || '',
         pulse: next.pulse || '',
@@ -783,7 +1368,7 @@ export default function App() {
       updatePatientStatus(next.id, 'with_doctor');
     } else {
       setCurrentPatientId(null);
-      setPatient({ name: '', age: '', gender: 'Male', mobile: '', date: getTodayStr() });
+      setPatient({ name: '', age: '', ageUnit: 'Yrs', gender: 'Male', mobile: '', date: getTodayStr() });
       setVitals({ weight: '', height: '', expectedWeight: '', bsl: '', bp: '', temperature: '', pulse: '', spo2: '' });
     }
   };
@@ -802,7 +1387,7 @@ export default function App() {
     }
 
     // If doctor has already filled prescription notes/medicines, prompt to prevent accidental data loss
-    const hasEnteredData = rx.some((r) => r.name?.trim()) || clinical.diagnosis?.trim() || clinical.notes?.trim();
+    const hasEnteredData = rx.some((r) => r.name?.trim()) || supplements.some((r) => r.name?.trim()) || clinical.diagnosis?.trim() || clinical.notes?.trim();
     if (hasEnteredData) {
       if (!window.confirm(`Dismiss ${patientName}? Entered medicines and notes will be discarded.`)) {
         return;
@@ -816,6 +1401,8 @@ export default function App() {
     // Reset prescription fields
     setClinical({ diagnosis: '', notes: '', advice: '', followup: '' });
     setRx([emptyMedicine()]);
+    setSupplements([emptyMedicine()]);
+    setShowSupplements(false);
 
     // Check remaining patients in queue
     const remaining = queue.filter((p) => p.id !== dismissId);
@@ -825,6 +1412,7 @@ export default function App() {
       setPatient({
         name: next.name || '',
         age: next.age || '',
+        ageUnit: next.ageUnit || 'Yrs',
         gender: next.gender || 'Male',
         mobile: next.mobile || '',
         date: next.date || getTodayStr()
@@ -843,7 +1431,7 @@ export default function App() {
       notify(`${patientName} dismissed. Next patient "${next.name}" loaded.`);
     } else {
       setCurrentPatientId(null);
-      setPatient({ name: '', age: '', gender: 'Male', mobile: '', date: getTodayStr() });
+      setPatient({ name: '', age: '', ageUnit: 'Yrs', gender: 'Male', mobile: '', date: getTodayStr() });
       setVitals({ weight: '', height: '', expectedWeight: '', bsl: '', bp: '', temperature: '', pulse: '', spo2: '' });
       notify(`${patientName} dismissed. No more patients in queue.`);
     }
@@ -909,6 +1497,7 @@ export default function App() {
     setPatient({
       name: p.name || '',
       age: p.age || '',
+      ageUnit: p.ageUnit || 'Yrs',
       gender: p.gender || 'Male',
       mobile: p.mobile || '',
       date: p.date || getTodayStr()
@@ -1134,7 +1723,7 @@ export default function App() {
                   <UserPlus size={22} />
                 </div>
                 <div>
-                  <h2>Patient Intake Desk</h2>
+                  <h2>{editingPatientId ? 'Edit Patient Details' : 'Patient Intake Desk'}</h2>
                   <p>Register incoming patient &amp; record initial vitals. Patient will instantly appear on Doctor's Pad.</p>
                 </div>
               </div>
@@ -1169,29 +1758,13 @@ export default function App() {
                         value={recPatient.age}
                         onChange={(e) => setRecPatient((s) => ({ ...s, age: e.target.value }))}
                       />
-                      <span>Yrs</span>
+                      <InlineDropdown
+                        value={recPatient.ageUnit || 'Yrs'}
+                        options={AGE_UNIT_OPTIONS}
+                        onChange={(val) => setRecPatient((s) => ({ ...s, ageUnit: val }))}
+                        className="rec-dropdown rec-age-unit"
+                      />
                     </div>
-                  </label>
-
-                  <label className="rec-field">
-                    <span>Gender</span>
-                    <InlineDropdown
-                      value={recPatient.gender}
-                      options={['Male', 'Female', 'Other']}
-                      onChange={(val) => setRecPatient((s) => ({ ...s, gender: val }))}
-                      className="rec-dropdown"
-                    />
-                  </label>
-
-                  <label className="rec-field">
-                    <span>Mobile Number</span>
-                    <input
-                      type="tel"
-                      className="rec-input"
-                      placeholder="+91 98765 43210"
-                      value={recPatient.mobile}
-                      onChange={(e) => setRecPatient((s) => ({ ...s, mobile: e.target.value }))}
-                    />
                   </label>
 
                   <label className="rec-field">
@@ -1236,6 +1809,34 @@ export default function App() {
                         onChange={(e) => setRecPatient((s) => ({ ...s, height: e.target.value }))}
                       />
                       <span>cm</span>
+                    </div>
+                  </label>
+
+                  <label className="rec-field">
+                    <span>Expected Weight (Exp. Wt)</span>
+                    <div className="rec-unit-input">
+                      <input
+                        type="text"
+                        className="rec-input"
+                        placeholder="60"
+                        value={recPatient.expectedWeight}
+                        onChange={(e) => setRecPatient((s) => ({ ...s, expectedWeight: e.target.value }))}
+                      />
+                      <span>kg</span>
+                    </div>
+                  </label>
+
+                  <label className="rec-field">
+                    <span>Blood Sugar (BSL)</span>
+                    <div className="rec-unit-input">
+                      <input
+                        type="text"
+                        className="rec-input"
+                        placeholder="110"
+                        value={recPatient.bsl}
+                        onChange={(e) => setRecPatient((s) => ({ ...s, bsl: e.target.value }))}
+                      />
+                      <span>mg/dL</span>
                     </div>
                   </label>
 
@@ -1296,17 +1897,23 @@ export default function App() {
                   </label>
                 </div>
 
-                <label className="rec-field" style={{ marginTop: '12px' }}>
-                  <span>Chief Complaint / Symptoms (Optional)</span>
-                  <input
-                    type="text"
-                    className="rec-input"
-                    placeholder="e.g. Fever for 2 days, sore throat..."
-                    value={recPatient.chief_complaint}
-                    onChange={(e) => setRecPatient((s) => ({ ...s, chief_complaint: e.target.value }))}
-                  />
-                </label>
-
+                {editingPatientId ? (
+                <div className="rec-actions">
+                  <button type="submit" className="btn btn-primary btn-large" disabled={recSubmitting}>
+                    <Save size={18} />
+                    <span>Save Changes</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-large"
+                    disabled={recSubmitting}
+                    onClick={cancelEditPatient}
+                  >
+                    <X size={18} />
+                    <span>Cancel Edit</span>
+                  </button>
+                </div>
+                ) : (
                 <div className="rec-actions">
                   <button type="submit" className="btn btn-primary btn-large" disabled={recSubmitting}>
                     <UserPlus size={18} />
@@ -1324,6 +1931,7 @@ export default function App() {
                     <span>Send &amp; Open in Doctor Pad</span>
                   </button>
                 </div>
+                )}
               </form>
             </section>
 
@@ -1352,7 +1960,7 @@ export default function App() {
                   {queue.map((p, index) => {
                     const isWithDoc = p.status === 'with_doctor';
                     return (
-                      <div className={`queue-item ${isWithDoc ? 'with-doctor' : ''}`} key={p.id}>
+                      <div className={`queue-item ${isWithDoc ? 'with-doctor' : ''} ${editingPatientId === p.id ? 'is-editing' : ''}`} key={p.id}>
                         <div className="queue-token">#{index + 1}</div>
                         <div className="queue-info">
                           <div className="queue-top">
@@ -1364,7 +1972,7 @@ export default function App() {
                             )}
                           </div>
                           <div className="queue-meta">
-                            <span>{[p.age && `${p.age} yrs`, p.gender].filter(Boolean).join(' · ')}</span>
+                            <span>{[p.age && formatAge(p.age, p.ageUnit), p.gender].filter(Boolean).join(' · ')}</span>
                             {p.mobile && <span>Ph: {p.mobile}</span>}
                           </div>
                           {(p.weight || p.bp || p.temperature || p.pulse || p.spo2) && (
@@ -1394,18 +2002,31 @@ export default function App() {
                             <Stethoscope size={13} />
                             <span>Prescribe</span>
                           </button>
+                        </div>
+                        <div className="queue-btn-row">
                           <button
                             type="button"
-                            className="queue-del-btn"
+                            className="queue-big-btn queue-edit-btn"
+                            title="Edit patient details"
+                            onClick={() => startEditPatient(p)}
+                          >
+                            <Pencil size={16} />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="queue-big-btn queue-del-btn"
                             title="Cancel/Remove patient from queue"
                             onClick={async () => {
                               if (confirm(`Remove "${p.name}" from queue?`)) {
+                                if (editingPatientId === p.id) cancelEditPatient();
                                 await removePatient(p.id);
                                 notify(`Removed "${p.name}" from queue`);
                               }
                             }}
                           >
-                            <Trash2 size={15} />
+                            <Trash2 size={16} />
+                            <span>Remove</span>
                           </button>
                         </div>
                       </div>
@@ -1425,20 +2046,19 @@ export default function App() {
         <main className="pad-main">
           <div className="pad-container">
             {/* The Prescription Pad (Document Canvas) */}
-            <article className={`prescription interactive-pad ${isExporting ? 'is-exporting' : ''}`} id="prescription">
+            <article className={`prescription interactive-pad ${isExporting ? 'is-exporting' : ''}`} id="prescription" style={watermarkStyle}>
               {/* Authentic Clinic Header matching signboard (Image 2) */}
               <AayushHeader
                 clinic={clinicInfo}
-                dr1={dr1}
-                dr2={dr2}
-                hours={profile.hours || dr1.hours}
+                doctors={headerDoctors}
+                hours={profile.hours || headerDoctors[0]?.hours}
               />
 
               {/* In-place Editable Patient Information Strip (Value next to Key) */}
               <section className="pad-patient-strip">
                 <div className="pad-patient-row">
                   <div className="pad-inline-field name-field">
-                    <label htmlFor="pad-patient-name" className="pad-field-key">Patient Name:</label>
+                    <label htmlFor="pad-patient-name" className="pad-field-key">Name:</label>
                     <input
                       id="pad-patient-name"
                       type="text"
@@ -1452,6 +2072,27 @@ export default function App() {
                     />
                   </div>
 
+                  <div className="pad-inline-field age-field">
+                    <span className="pad-field-key">Age:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="pad-field-val pad-age-val no-print"
+                      placeholder="—"
+                      value={patient.age}
+                      onChange={changePatient('age')}
+                    />
+                    <InlineDropdown
+                      value={patient.ageUnit || 'Yrs'}
+                      options={AGE_UNIT_OPTIONS}
+                      onChange={(val) => setPatient((s) => ({ ...s, ageUnit: val }))}
+                      className="pad-age-unit-dropdown no-print"
+                    />
+                    <span className="print-only pad-age-print">
+                      {patient.age ? formatAge(patient.age, patient.ageUnit) : ''}
+                    </span>
+                  </div>
+
                   <div className="pad-inline-field date-field">
                     <span className="pad-field-key">Date:</span>
                     <input
@@ -1462,51 +2103,10 @@ export default function App() {
                     />
                   </div>
                 </div>
-
-                <div className="pad-patient-row">
-                  <div className="pad-inline-field age-field">
-                    <span className="pad-field-key">Age:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      className="pad-field-val pad-age-val"
-                      placeholder="—"
-                      value={patient.age}
-                      onChange={changePatient('age')}
-                    />
-                    <span className="pad-val-suffix">Yrs</span>
-                  </div>
-
-                  <div className="pad-inline-field gender-field">
-                    <span className="pad-field-key">Gender:</span>
-                    <InlineDropdown
-                      value={patient.gender}
-                      options={['Male', 'Female', 'Other']}
-                      onChange={(val) => setPatient((s) => ({ ...s, gender: val }))}
-                      placeholder="Select"
-                      className="pad-gender-dropdown"
-                    />
-                  </div>
-
-                  <div className="pad-inline-field mobile-field">
-                    <span className="pad-field-key">Mobile / Contact:</span>
-                    <input
-                      type="tel"
-                      className="pad-field-val pad-mobile-val"
-                      placeholder="+91 Mobile number..."
-                      value={patient.mobile}
-                      onChange={changePatient('mobile')}
-                    />
-                  </div>
-                </div>
               </section>
 
               {/* In-place Editable Vitals Bar (Values next to tags) */}
               <section className="pad-vitals-strip">
-                <div className="pad-vitals-badge">
-                  <HeartPulse size={13} className="no-print" />
-                  <span>VITALS</span>
-                </div>
                 <div className="pad-vitals-list">
                   <div className="pad-vital-item">
                     <span className="pad-vital-tag">Wt:</span>
@@ -1594,152 +2194,36 @@ export default function App() {
                     <span className="rx-symbol">℞</span>
                     <span className="pad-rx-heading">MEDICATION / PRESCRIPTION</span>
                   </div>
-                  <span className="pad-rx-hint no-print">Type medicine details directly onto the prescription</span>
-                </div>
-
-                <div className="pad-rx-table">
-                  <div className="pad-rx-thead">
-                    <div className="col-num">#</div>
-                    <div className="col-name">Medicine Name</div>
-                    <div className="col-type">Type</div>
-                    <div className="col-dose">Dosage</div>
-                    <div className="col-freq">Frequency</div>
-                    <div className="col-dur">Days</div>
-                    <div className="col-qty">No. of Tablets / Bottles</div>
-                    <div className="col-timing">Timing / Instructions</div>
-                    <div className="col-del no-print"></div>
-                  </div>
-
-                  <div className="pad-rx-tbody">
-                    {rx.map((m, index) => {
-                      const hasAnyMed = rx.some((item) => item.name && item.name.trim());
-                      const isTrailingEmpty = hasAnyMed && (!m.name || !m.name.trim());
-                      return (
-                        <div className={`pad-rx-row ${isTrailingEmpty ? 'rx-row-empty' : ''}`} key={index}>
-                          <div className="col-num">
-                            <span className="row-number">{index + 1}</span>
-                          </div>
-
-                        <div className="col-name">
-                          <MedicineSearch
-                            value={m.name}
-                            onChange={(val) => updateRx(index, 'name', val)}
-                            onSelectMedicine={(med) => {
-                              setRx((list) =>
-                                list.map((item, n) => {
-                                  if (n !== index) return item;
-                                  return {
-                                    ...item,
-                                    name: med.name,
-                                    type: med.type || item.type,
-                                    dosage: med.dosage || item.dosage || (med.type === 'Syrup' ? '5 ml' : med.type === 'Capsule' ? '1 Cap' : '1 Tab')
-                                  };
-                                })
-                              );
-                            }}
-                          />
-                        </div>
-
-                        <div className="col-type">
-                          <InlineDropdown
-                            value={m.type}
-                            options={types}
-                            onChange={(val) => updateRx(index, 'type', val)}
-                            className="pad-type-dropdown"
-                          />
-                        </div>
-
-                        <div className="col-dose">
-                          <input
-                            type="text"
-                            className="pad-inline-input"
-                            placeholder="e.g. 1 Tab"
-                            value={m.dosage}
-                            onChange={(e) => updateRx(index, 'dosage', e.target.value)}
-                          />
-                        </div>
-
-                        <div className="col-freq">
-                          <InlineDropdown
-                            value={m.frequencyCustom ? 'Custom…' : m.frequency}
-                            options={[...frequencies.filter((f) => f !== 'Custom'), { value: 'Custom…', label: 'Custom…' }]}
-                            onChange={(val) => {
-                              const isCustom = val === 'Custom…';
-                              setRx((list) =>
-                                list.map((item, n) =>
-                                  n === index ? { ...item, frequency: isCustom ? '' : val, frequencyCustom: isCustom } : item
-                                )
-                              );
-                            }}
-                            className="pad-freq-dropdown"
-                          />
-                          {m.frequencyCustom && (
-                            <input
-                              type="text"
-                              autoFocus
-                              placeholder="e.g. 1-0-2"
-                              className="pad-inline-input pad-custom-freq"
-                              value={m.frequency}
-                              onChange={(e) => updateRx(index, 'frequency', e.target.value)}
-                            />
-                          )}
-                        </div>
-
-                        <div className="col-dur">
-                          <input
-                            type="text"
-                            className="pad-inline-input pad-dur-input no-print"
-                            placeholder="e.g. 5"
-                            value={m.duration}
-                            onChange={(e) => updateRx(index, 'duration', e.target.value)}
-                          />
-                          <span className="print-only pad-dur-print">
-                            {formatDaysForPrint(m.duration)}
-                          </span>
-                        </div>
-
-                        <div className="col-qty">
-                          <input
-                            type="text"
-                            className="pad-inline-input pad-qty-input"
-                            placeholder="e.g. 10 Tabs"
-                            autoCapitalize="characters"
-                            value={m.qty || ''}
-                            onChange={(e) => updateRx(index, 'qty', e.target.value)}
-                          />
-                        </div>
-
-                        <div className="col-timing">
-                          <InlineDropdown
-                            value={m.timing}
-                            options={timings}
-                            onChange={(val) => updateRx(index, 'timing', val)}
-                            placeholder="Timing"
-                            className="pad-timing-dropdown"
-                          />
-                        </div>
-
-                        <div className="col-del no-print">
-                          <button
-                            type="button"
-                            className="pad-del-btn"
-                            title="Remove this medicine"
-                            onClick={() => removeMedicine(index)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <div className="pad-toggles-wrap no-print">
+                    <label className="pad-supp-toggle" title="Show or hide the medication table">
+                      <input
+                        type="checkbox"
+                        checked={showMedication}
+                        onChange={(e) => setShowMedication(e.target.checked)}
+                      />
+                      <span className="pad-supp-switch" aria-hidden="true" />
+                      <span>Medication</span>
+                    </label>
+                    <label className="pad-supp-toggle" title="Show or hide the supplements table">
+                      <input
+                        type="checkbox"
+                        checked={showSupplements}
+                        onChange={(e) => setShowSupplements(e.target.checked)}
+                      />
+                      <span className="pad-supp-switch" aria-hidden="true" />
+                      <span>Supplements</span>
+                    </label>
                   </div>
                 </div>
 
-                <div className="pad-add-wrap no-print">
-                  <button type="button" className="pad-add-med-btn" onClick={addMedicine}>
-                    <Plus size={16} /> Add Medicine Line
-                  </button>
-                </div>
+                {showMedication && renderMedTable(rx, setRx, 'Medicine Name', 'Add Medicine Line')}
+
+                {showSupplements && (
+                  <div className={`pad-supp-block ${supplements.some((m) => m.name?.trim()) ? '' : 'no-print'}`}>
+                    <div className="pad-supp-heading">SUPPLEMENTS</div>
+                    {renderMedTable(supplements, setSupplements, 'Supplement Name', 'Add Supplement Line')}
+                  </div>
+                )}
               </section>
 
               {/* In-place Editable Clinical Notes & Advice in One Line (Diagnosis removed) */}
@@ -1793,7 +2277,7 @@ export default function App() {
               {/* Authentic Clinic Footer with Services Showcase (Image 1) & Signature */}
               <AayushFooter
                 pharmacy={clinicInfo}
-                activeDoctorName={profile.doctorName || dr1.doctorName}
+                activeDoctorName={profile.doctorName || headerDoctors[0]?.doctorName}
               />
             </article>
 
@@ -1895,7 +2379,7 @@ export default function App() {
                         <span className="drawer-token">#{idx + 1}</span>
                         <div>
                           <strong>{p.name}</strong>
-                          <small>{[p.age && `${p.age} yrs`, p.gender, p.mobile].filter(Boolean).join(' · ')}</small>
+                          <small>{[p.age && formatAge(p.age, p.ageUnit), p.gender, p.mobile].filter(Boolean).join(' · ')}</small>
                           {(p.bp || p.weight) && (
                             <small className="vitals-chip">
                               {p.bp && `BP: ${p.bp}`} {p.weight && `Wt: ${p.weight}kg`}
@@ -1971,6 +2455,15 @@ export default function App() {
                   />
                 </label>
                 <label className="field">
+                  <span>Second Phone <span className="optional">OPTIONAL</span></span>
+                  <input
+                    type="tel"
+                    value={clinicInfo.altPhone || ''}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, altPhone: e.target.value }))}
+                    placeholder="Shown after the clinic phone"
+                  />
+                </label>
+                <label className="field">
                   <span>Clinic Email</span>
                   <input
                     type="email"
@@ -1991,23 +2484,126 @@ export default function App() {
               </div>
             </div>
 
+
+            <div className="settings-section">
+              <div className="settings-section-title">
+                <div>
+                  <b>Letterhead &amp; Branding</b>
+                  <small>Logo, watermark and the labels printed in the prescription header</small>
+                </div>
+              </div>
+
+              <div className="brand-image-grid">
+                {[
+                  { key: 'logo', title: 'Header Logo', hint: 'Shown in the header between the doctors. Without a logo, the doctors share the header.' },
+                  { key: 'watermark', title: 'Watermark', hint: 'Faint image behind the prescription body.' }
+                ].map(({ key, title, hint }) => (
+                  <div className="brand-image-card" key={key}>
+                    <span className="brand-image-title">{title}</span>
+                    <div className="brand-image-preview">
+                      {clinicInfo[key] ? <img src={clinicInfo[key]} alt={title} /> : <span>No image</span>}
+                    </div>
+                    <small>{hint}</small>
+                    <div className="brand-image-actions">
+                      <label className="btn btn-quiet">
+                        <Upload size={14} /> {clinicInfo[key] ? 'Change' : 'Upload'}
+                        <input type="file" accept="image/*" onChange={uploadBrandImage(key)} hidden />
+                      </label>
+                      {clinicInfo[key] && (
+                        <button type="button" className="btn btn-quiet" onClick={() => setClinicInfo((s) => ({ ...s, [key]: '' }))}>
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="fields cols-2">
+                <label className="field">
+                  <span>Watermark Strength ({Math.round((clinicInfo.watermarkOpacity ?? 0.09) * 100)}%)</span>
+                  <input
+                    type="range"
+                    min="0.02"
+                    max="0.3"
+                    step="0.01"
+                    value={clinicInfo.watermarkOpacity ?? 0.09}
+                    disabled={!clinicInfo.watermark}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, watermarkOpacity: Number(e.target.value) }))}
+                  />
+                </label>
+                <label className="field">
+                  <span>Logo Side (when only one doctor)</span>
+                  <select
+                    value={clinicInfo.singleDoctorLogoSide || 'left'}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, singleDoctorLogoSide: e.target.value }))}
+                  >
+                    <option value="left">Logo left, doctor right</option>
+                    <option value="right">Doctor left, logo right</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Phone Label</span>
+                  <input
+                    type="text"
+                    value={clinicInfo.phoneLabel ?? ''}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, phoneLabel: e.target.value }))}
+                    placeholder="e.g. Mob. / मो."
+                  />
+                </label>
+                <label className="field">
+                  <span>Hours Label</span>
+                  <input
+                    type="text"
+                    value={clinicInfo.hoursLabel ?? ''}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, hoursLabel: e.target.value }))}
+                    placeholder="e.g. Timing: / वेळ:"
+                  />
+                </label>
+                <label className="field span-2">
+                  <span>Registration Number Label</span>
+                  <input
+                    type="text"
+                    value={clinicInfo.registrationLabel ?? ''}
+                    onChange={(e) => setClinicInfo((s) => ({ ...s, registrationLabel: e.target.value }))}
+                    placeholder="e.g. Reg. No. / रजि. नं. -"
+                  />
+                </label>
+              </div>
+            </div>
             <div className="settings-section">
               <div className="settings-section-title">
                 <div>
                   <b>Doctors <span className="count-pill">{doctors.length}</span></b>
-                  <small>Add each doctor’s details and clinic hours</small>
+                  <small>
+                    Up to {MAX_DOCTORS} doctors. The first is printed on the left of the header, the second on the right.
+                  </small>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-quiet add-doctor"
-                  onClick={() => {
-                    const d = newDoctor();
-                    setDoctors((a) => [...a, d]);
-                    setDoctorId(d.id);
-                  }}
-                >
-                  <Plus size={15} /> Add doctor
-                </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {doctors.length === 2 && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet add-doctor"
+                      title="Swap which doctor is printed on the left and right"
+                      onClick={() => setDoctors((a) => [a[1], a[0]])}
+                    >
+                      <ArrowLeftRight size={15} /> Swap sides
+                    </button>
+                  )}
+                  {doctors.length < MAX_DOCTORS && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet add-doctor"
+                      onClick={() => {
+                        const d = newDoctor();
+                        setDoctors((a) => [...a, d]);
+                        setDoctorId(d.id);
+                      }}
+                    >
+                      <Plus size={15} /> Add doctor
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="doctor-tabs">

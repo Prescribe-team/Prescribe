@@ -24,7 +24,19 @@ export function normalizeMedicineName(name) {
 export function dedupeMedicines(items) {
   return [...new Map((Array.isArray(items) ? items : [])
     .filter((item) => item?.name && normalizeMedicineName(item.name).length > 1)
-    .map((item) => [normalizeMedicineName(item.name), { ...item, name: normalizeMedicineName(item.name) }])).values()];
+    .map((item) => {
+      const name = normalizeMedicineName(item.name);
+      return [name, {
+        name,
+        type: item.type || 'Tablet',
+        frequency: item.frequency || '',
+        duration: item.duration || '',
+        qty: item.qty || '',
+        timing: item.timing || '',
+        source: 'Saved Medicine',
+        updatedAt: item.updatedAt || ''
+      }];
+    })).values()];
 }
 
 export async function getStaticJson(request, file) {
